@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Criterio — Sistema de Formación Diaria</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            obsidian: '#09090b',
+            surface: '#111114',
+            elevated: '#18181c',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #09090b;
+      color: #f4f4f5;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Ocultar barra de scroll en chips horizontales */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Animación suave para tachado */
+    .strike-transition {
+      transition: color 0.2s ease, opacity 0.2s ease;
+    }
+    .safe-bottom {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-obsidian text-zinc-100 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Contenedor principal responsive (Sidebar en desktop, Bottom Nav en móvil) -->
+  <div class="flex min-h-screen flex-col md:flex-row">
+
+    <!-- Sidebar Escritorio -->
+    <aside class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-zinc-800/80 bg-surface/90 backdrop-blur-md z-30">
+      <div class="flex items-center justify-between px-5 py-5 border-b border-zinc-800/80">
+        <div class="flex items-center gap-2.5">
+          <div class="h-8 w-8 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-zinc-950 font-bold text-sm shadow-lg shadow-amber-500/15">
+            C
+          </div>
+          <div>
+            <h1 class="text-sm font-bold tracking-tight text-zinc-100 leading-none">CRITERIO</h1>
+            <p class="text-[11px] text-zinc-400 mt-0.5">Formación Diaria</p>
+          </div>
+        </div>
+        <button id="desktop-settings-btn" title="Ajustes y respaldo" class="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <nav class="flex-1 px-3 py-4 space-y-1">
+        <button data-nav="hoy" class="nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="flame" class="w-4 h-4"></i>
+          <span>Hoy</span>
+        </button>
+        <button data-nav="biblioteca" class="nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="library" class="w-4 h-4"></i>
+          <span>Biblioteca</span>
+        </button>
+        <button data-nav="semanal" class="nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i>
+          <span>Semanal</span>
+        </button>
+        <button data-nav="bitacora" class="nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="book-open-text" class="w-4 h-4"></i>
+          <span>Bitácora</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-zinc-800/80 space-y-3">
+        <button id="desktop-add-btn" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition shadow-lg shadow-amber-500/10">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Agregar contenido</span>
+        </button>
+        <div id="sync-status-desktop" class="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
+          <span class="h-1.5 w-1.5 rounded-full bg-zinc-600"></span>
+          <span>Iniciando...</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Header Móvil -->
+    <header class="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-obsidian/90 backdrop-blur-md border-b border-zinc-800/80">
+      <div class="flex items-center gap-2.5">
+        <div class="h-7 w-7 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-zinc-950 font-bold text-xs">
+          C
+        </div>
+        <div>
+          <span class="text-sm font-bold tracking-tight text-zinc-100">CRITERIO</span>
+          <span id="mobile-header-sub" class="ml-1.5 text-[11px] text-zinc-500">Hoy</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <div id="sync-dot-mobile" title="Estado de sincronización" class="h-2 w-2 rounded-full bg-zinc-600 mr-1"></div>
+        <button id="mobile-settings-btn" class="p-2 rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 transition" aria-label="Ajustes">
+          <i data-lucide="settings" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Área de contenido principal -->
+    <main class="flex-1 md:pl-64 pb-24 md:pb-10">
+      <div id="app-content" class="max-w-4xl mx-auto px-4 py-5 md:px-8 md:py-7">
+        <!-- Renderizado dinámico por JS -->
+      </div>
+    </main>
+
+    <!-- Botón flotante "+ Agregar" en móvil -->
+    <button id="mobile-fab-add" aria-label="Agregar contenido"
+      class="md:hidden fixed right-4 bottom-20 z-30 h-13 w-13 px-4 py-3 rounded-2xl bg-amber-500 active:scale-95 text-zinc-950 font-semibold shadow-xl shadow-amber-500/20 flex items-center gap-1.5 transition">
+      <i data-lucide="plus" class="w-5 h-5 stroke-[2.5]"></i>
+      <span class="text-sm">Agregar</span>
+    </button>
+
+    <!-- Navegación Inferior Móvil -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-zinc-800/90 safe-bottom">
+      <div class="grid grid-cols-4 h-16">
+        <button data-nav="hoy" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition">
+          <i data-lucide="flame" class="w-5 h-5"></i>
+          <span>Hoy</span>
+        </button>
+        <button data-nav="biblioteca" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition">
+          <i data-lucide="library" class="w-5 h-5"></i>
+          <span>Biblioteca</span>
+        </button>
+        <button data-nav="semanal" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition">
+          <i data-lucide="calendar-days" class="w-5 h-5"></i>
+          <span>Semanal</span>
+        </button>
+        <button data-nav="bitacora" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition">
+          <i data-lucide="book-open-text" class="w-5 h-5"></i>
+          <span>Bitácora</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MODAL: Agregar / Editar Contenido -->
+  <div id="item-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="w-full sm:max-w-lg bg-surface border border-zinc-800 rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="sticky top-0 bg-surface/95 backdrop-blur flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+        <h2 id="item-modal-title" class="text-base font-semibold text-zinc-100">Agregar contenido</h2>
+        <button id="close-item-modal" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="item-form" class="p-5 space-y-4">
+        <input type="hidden" id="field-id" />
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1.5">Título *</label>
+          <input id="field-title" type="text" required placeholder="Ej: Cómo desarrollar fuerza de voluntad"
+            class="w-full rounded-xl bg-obsidian border border-zinc-800 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1.5">Referente / Autor *</label>
+          <input id="field-author" type="text" required placeholder="Ej: David Goggins & Andrew Huberman"
+            class="w-full rounded-xl bg-obsidian border border-zinc-800 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1.5">Pilar / Día asignado *</label>
+          <select id="field-pillar" required
+            class="w-full rounded-xl bg-obsidian border border-zinc-800 px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-amber-500">
+            <!-- Opciones generadas por JS -->
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Formato</label>
+            <select id="field-format"
+              class="w-full rounded-xl bg-obsidian border border-zinc-800 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-amber-500">
+              <option value="Podcast">Podcast</option>
+              <option value="Video">Video</option>
+              <option value="Documental">Documental</option>
+              <option value="Película">Película</option>
+              <option value="Libro">Libro</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Plataforma</label>
+            <select id="field-platform"
+              class="w-full rounded-xl bg-obsidian border border-zinc-800 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-amber-500">
+              <option value="YouTube">YouTube</option>
+              <option value="Spotify">Spotify</option>
+              <option value="Netflix">Netflix</option>
+              <option value="Prime Video">Prime Video</option>
+              <option value="Max">Max</option>
+              <option value="Disney+">Disney+</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Idioma</label>
+            <select id="field-language"
+              class="w-full rounded-xl bg-obsidian border border-zinc-800 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-amber-500">
+              <option value="Español">Español</option>
+              <option value="Inglés">Inglés</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Duración estimada</label>
+            <input id="field-duration" type="text" placeholder="Ej: 45m, 1h 30m"
+              class="w-full rounded-xl bg-obsidian border border-zinc-800 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1.5">URL (opcional)</label>
+          <input id="field-url" type="url" placeholder="https://youtube.com/..."
+            class="w-full rounded-xl bg-obsidian border border-zinc-800 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500" />
+        </div>
+        <label class="flex items-center gap-3 p-3 rounded-xl bg-obsidian border border-zinc-800 cursor-pointer">
+          <input id="field-inQueue" type="checkbox" class="h-4 w-4 rounded accent-amber-500" />
+          <div>
+            <p class="text-sm font-medium text-zinc-200">En cola esta semana</p>
+            <p class="text-xs text-zinc-500">Aparecerá priorizado en tu vista de Hoy y Semanal</p>
+          </div>
+        </label>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" id="cancel-item-modal" class="flex-1 py-2.5 rounded-xl border border-zinc-700 text-zinc-300 text-sm font-medium hover:bg-zinc-800 transition">
+            Cancelar
+          </button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-semibold transition">
+            Guardar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Notas (Regla de las 3 líneas) -->
+  <div id="notes-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="w-full sm:max-w-lg bg-surface border border-zinc-800 rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="sticky top-0 bg-surface/95 backdrop-blur flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+        <div>
+          <h2 class="text-base font-semibold text-zinc-100">Regla de las 3 líneas</h2>
+          <p id="notes-item-subtitle" class="text-xs text-zinc-400 truncate max-w-[260px] sm:max-w-sm mt-0.5"></p>
+        </div>
+        <button id="close-notes-modal" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="notes-form" class="p-5 space-y-4">
+        <input type="hidden" id="notes-item-id" />
+        <div>
+          <label class="block text-xs font-semibold text-amber-400 mb-1.5">1. Modelo mental o concepto clave</label>
+          <textarea id="note-concept" rows="2" placeholder="¿Qué idea central cambia cómo pensás este tema?"
+            class="w-full rounded-xl bg-obsidian border border-zinc-800 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500 resize-none"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-amber-400 mb-1.5">2. Dato, caso o ejemplo concreto</label>
+          <textarea id="note-example" rows="2" placeholder="Un número, una historia real o un mecanismo específico..."
+            class="w-full rounded-xl bg-obsidian border border-zinc-800 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500 resize-none"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-emerald-400 mb-1.5">3. Acción práctica para aplicar</label>
+          <textarea id="note-action" rows="2" placeholder="¿Qué vas a hacer distinto esta semana a partir de esto?"
+            class="w-full rounded-xl bg-obsidian border border-zinc-800 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-emerald-500 resize-none"></textarea>
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" id="cancel-notes-modal" class="flex-1 py-2.5 rounded-xl border border-zinc-700 text-zinc-300 text-sm font-medium hover:bg-zinc-800 transition">
+            Cerrar
+          </button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-semibold transition">
+            Guardar notas
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Ajustes y Respaldo -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="w-full sm:max-w-md bg-surface border border-zinc-800 rounded-t-3xl sm:rounded-2xl shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+        <h2 class="text-base font-semibold text-zinc-100">Ajustes y respaldo</h2>
+        <button id="close-settings-modal" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="p-3.5 rounded-xl bg-obsidian border border-zinc-800 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-zinc-400">Sincronización en la nube</p>
+            <p id="settings-sync-text" class="text-sm text-zinc-200 mt-0.5">Verificando...</p>
+          </div>
+          <i data-lucide="cloud" class="w-5 h-5 text-amber-400"></i>
+        </div>
+
+        <div class="space-y-2">
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Respaldo manual (JSON)</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-export-json" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-elevated hover:bg-zinc-800 border border-zinc-700/80 text-sm font-medium text-zinc-200 transition">
+              <i data-lucide="download" class="w-4 h-4 text-amber-400"></i>
+              <span>Exportar</span>
+            </button>
+            <label class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-elevated hover:bg-zinc-800 border border-zinc-700/80 text-sm font-medium text-zinc-200 transition cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4 text-emerald-400"></i>
+              <span>Importar</span>
+              <input id="input-import-json" type="file" accept="application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-zinc-800">
+          <button id="btn-reset-catalog" class="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-400 text-sm font-medium transition">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            <span>Restaurar catálogo inicial (29 ítems)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirmación genérica (sin alert/confirm del navegador) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm bg-surface border border-zinc-800 rounded-2xl p-5 shadow-2xl space-y-4">
+      <h3 id="confirm-title" class="text-base font-semibold text-zinc-100">Confirmar acción</h3>
+      <p id="confirm-message" class="text-sm text-zinc-400"></p>
+      <div class="flex gap-2.5 pt-1">
+        <button id="confirm-cancel" class="flex-1 py-2.5 rounded-xl border border-zinc-700 text-zinc-300 text-sm font-medium hover:bg-zinc-800 transition">Cancelar</button>
+        <button id="confirm-ok" class="flex-1 py-2.5 rounded-xl bg-red-500 hover:bg-red-400 text-zinc-950 text-sm font-semibold transition">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de notificaciones -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Lógica de la aplicación con Firebase Firestore -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. DEFINICIÓN DE LOS 7 PILARES Y CATÁLOGO INICIAL (29 ÍTEMS)
+    // =========================================================================
+    const PILLARS = [
+      { id: 'lunes',     dayIndex: 1, dayName: 'Lunes',     short: 'Temple',     name: 'Disciplina, Estoicismo y Temple',       icon: 'shield' },
+      { id: 'martes',    dayIndex: 2, dayName: 'Martes',    short: 'Empresas',   name: 'Empresas, Negocios y Estrategia',       icon: 'briefcase' },
+      { id: 'miercoles', dayIndex: 3, dayName: 'Miércoles', short: 'Finanzas',   name: 'Finanzas, Capital e Inversiones',       icon: 'trending-up' },
+      { id: 'jueves',    dayIndex: 4, dayName: 'Jueves',    short: 'Industria',  name: 'Industria, Logística y Calidad',        icon: 'factory' },
+      { id: 'viernes',   dayIndex: 5, dayName: 'Viernes',   short: 'Marketing',  name: 'Marketing, Ventas y Persuasión',        icon: 'megaphone' },
+      { id: 'sabado',    dayIndex: 6, dayName: 'Sábado',    short: 'Oratoria',   name: 'Oratoria, Comunicación y Liderazgo',    icon: 'mic' },
+      { id: 'domingo',   dayIndex: 0, dayName: 'Domingo',   short: 'Visión',     name: 'Visión Amplia (Historia, Ciencia y Mundo)', icon: 'globe' }
+    ];
+
+    const INITIAL_CATALOG = [
+      // Lunes
+      { id: 'item-1', pillarId: 'lunes', title: 'Cómo desarrollar una inmensa fuerza de voluntad', author: 'David Goggins & Andrew Huberman', format: 'Podcast', platform: 'YouTube', language: 'Español', duration: '2h 24m', url: 'https://www.youtube.com/watch?v=xtXVZwOyS08', inQueue: true },
+      { id: 'item-2', pillarId: 'lunes', title: '¡NO volverás a ser perezoso después de ver esto!', author: 'David Goggins (Lewis Howes Español)', format: 'Video', platform: 'YouTube', language: 'Español', duration: '1h 35m', url: 'https://www.youtube.com/watch?v=ocziXa8qjnY', inQueue: false },
+      { id: 'item-3', pillarId: 'lunes', title: 'Gana el Día desde Temprano: Encuentra tu Propósito', author: 'David Goggins & Chris Williamson', format: 'Video', platform: 'YouTube', language: 'Español', duration: '10m', url: 'https://www.youtube.com/watch?v=COSYDKZICH0', inQueue: true },
+      { id: 'item-4', pillarId: 'lunes', title: 'El Estoico — Control emocional y criterio diario', author: 'Pepe García', format: 'Podcast', platform: 'Spotify', language: 'Español', duration: '20m', url: '', inQueue: false },
+      { id: 'item-5', pillarId: 'lunes', title: '14 ochomiles: No hay nada imposible', author: 'Nirmal Purja', format: 'Documental', platform: 'Netflix', language: 'Español', duration: '1h 41m', url: '', inQueue: false },
+      { id: 'item-6', pillarId: 'lunes', title: 'Free Solo', author: 'Alex Honnold', format: 'Documental', platform: 'Disney+', language: 'Español', duration: '1h 40m', url: '', inQueue: false },
+      // Martes
+      { id: 'item-7', pillarId: 'martes', title: 'La Fábrica Podcast — Conversación con industriales reales', author: 'Industriales Argentinos', format: 'Podcast', platform: 'YouTube', language: 'Español', duration: '1h', url: '', inQueue: true },
+      { id: 'item-8', pillarId: 'martes', title: 'Cracks Podcast — Estrategia y escalamiento', author: 'Oso Trava', format: 'Podcast', platform: 'Spotify', language: 'Español', duration: '1h 15m', url: '', inQueue: false },
+      { id: 'item-9', pillarId: 'martes', title: 'Hambre de poder (The Founder)', author: 'Historia de Ray Kroc / McDonald\'s', format: 'Película', platform: 'Prime Video', language: 'Español', duration: '1h 55m', url: '', inQueue: false },
+      { id: 'item-10', pillarId: 'martes', title: 'Libros para Emprendedores: De Cero a Uno', author: 'Luis Ramos (Peter Thiel)', format: 'Podcast', platform: 'Spotify', language: 'Español', duration: '45m', url: '', inQueue: true },
+      // Miércoles
+      { id: 'item-11', pillarId: 'miercoles', title: 'Convertirse en Warren Buffett', author: 'Warren Buffett', format: 'Documental', platform: 'Max', language: 'Español', duration: '1h 28m', url: '', inQueue: true },
+      { id: 'item-12', pillarId: 'miercoles', title: 'Neurona Financiera — Decisiones racionales con el dinero', author: 'Rodrigo Álvarez', format: 'Podcast', platform: 'Spotify', language: 'Español', duration: '35m', url: '', inQueue: true },
+      { id: 'item-13', pillarId: 'miercoles', title: 'El precio de la codicia (Margin Call)', author: 'Gestión de riesgo y crisis 2008', format: 'Película', platform: 'Prime Video', language: 'Español', duration: '1h 47m', url: '', inQueue: false },
+      { id: 'item-14', pillarId: 'miercoles', title: 'La gran apuesta (The Big Short)', author: 'Pensamiento independiente en mercados', format: 'Película', platform: 'Prime Video', language: 'Español', duration: '2h 10m', url: '', inQueue: false },
+      // Jueves
+      { id: 'item-15', pillarId: 'jueves', title: 'Hablemos de Logística — Supply chain y operación', author: 'Webpicking', format: 'Podcast', platform: 'Spotify', language: 'Español', duration: '45m', url: '', inQueue: true },
+      { id: 'item-16', pillarId: 'jueves', title: 'Fábrica americana (American Factory)', author: 'Gestión industrial y productividad', format: 'Documental', platform: 'Netflix', language: 'Español', duration: '1h 50m', url: '', inQueue: false },
+      { id: 'item-17', pillarId: 'jueves', title: 'Jiro Dreams of Sushi', author: 'Filosofía Kaizen y mejora continua', format: 'Documental', platform: 'Otro', language: 'Español', duration: '1h 21m', url: '', inQueue: false },
+      { id: 'item-18', pillarId: 'jueves', title: 'Contra lo imposible (Ford v Ferrari)', author: 'Ingeniería vs. burocracia corporativa', format: 'Película', platform: 'Disney+', language: 'Español', duration: '2h 32m', url: '', inQueue: false },
+      // Viernes
+      { id: 'item-19', pillarId: 'viernes', title: 'Cállate y Vende — Negociación y manejo de objeciones', author: 'Gerardo Rodríguez', format: 'Podcast', platform: 'Spotify', language: 'Español', duration: '30m', url: '', inQueue: true },
+      { id: 'item-20', pillarId: 'viernes', title: 'Marketing Online — Posicionamiento y ejecución', author: 'Joan Boluda', format: 'Podcast', platform: 'Spotify', language: 'Español', duration: '20m', url: '', inQueue: false },
+      { id: 'item-21', pillarId: 'viernes', title: 'Psicología del consumidor y valor percibido', author: 'Rory Sutherland', format: 'Video', platform: 'YouTube', language: 'Inglés', duration: '1h', url: '', inQueue: false },
+      // Sábado
+      { id: 'item-22', pillarId: 'sabado', title: 'Think Fast, Talk Smart — Hablar claro bajo presión', author: 'Matt Abrahams (Stanford GSB)', format: 'Podcast', platform: 'Spotify', language: 'Inglés', duration: '25m', url: '', inQueue: true },
+      { id: 'item-23', pillarId: 'sabado', title: 'Tácticas de negociación y empatía táctica', author: 'Chris Voss (ex FBI)', format: 'Video', platform: 'YouTube', language: 'Inglés', duration: '1h', url: '', inQueue: true },
+      { id: 'item-24', pillarId: 'sabado', title: '12 hombres en pugna (12 Angry Men)', author: 'Persuasión, calma y sesgos', format: 'Película', platform: 'Otro', language: 'Español', duration: '1h 36m', url: '', inQueue: false },
+      { id: 'item-25', pillarId: 'sabado', title: 'El último baile (The Last Dance) — Episodio 1', author: 'Michael Jordan / Liderazgo', format: 'Documental', platform: 'Netflix', language: 'Español', duration: '50m', url: '', inQueue: false },
+      { id: 'item-26', pillarId: 'sabado', title: 'Estructura de discurso y presencia escénica', author: 'Práctica de oratoria ejecutiva', format: 'Video', platform: 'YouTube', language: 'Español', duration: '20m', url: '', inQueue: false },
+      // Domingo
+      { id: 'item-27', pillarId: 'domingo', title: 'Principios para enfrentarse al nuevo orden mundial', author: 'Ray Dalio', format: 'Video', platform: 'YouTube', language: 'Español', duration: '43m', url: '', inQueue: true },
+      { id: 'item-28', pillarId: 'domingo', title: 'El juego de la fortuna (Moneyball)', author: 'Datos, estrategia y gestión del cambio', format: 'Película', platform: 'Prime Video', language: 'Español', duration: '2h 13m', url: '', inQueue: false },
+      { id: 'item-29', pillarId: 'domingo', title: 'Rendimiento físico, sueño y longevidad', author: 'Peter Attia', format: 'Podcast', platform: 'Spotify', language: 'Inglés', duration: '1h', url: '', inQueue: false }
+    ].map(item => ({
+      ...item,
+      completed: false,
+      completedAt: null,
+      favorite: false,
+      rating: 0,
+      notes: { concept: '', example: '', action: '' }
+    }));
+
+    // =========================================================================
+    // 2. ESTADO GLOBAL EN MEMORIA
+    // =========================================================================
+    const state = {
+      view: 'hoy', // hoy | biblioteca | semanal | bitacora
+      items: structuredClone(INITIAL_CATALOG),
+      filters: {
+        search: '',
+        pillar: 'todos',
+        status: 'todos',   // todos | pendientes | vistos | favoritos
+        format: 'todos',
+        language: 'todos'
+      },
+      bitacoraSearch: '',
+      bitacoraPillar: 'todos',
+      syncStatus: 'Conectando...',
+      cloudReady: false
+    };
+
+    // Referencias Firebase
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'criterio-app';
+
+    // =========================================================================
+    // 3. INICIALIZACIÓN Y PERSISTENCIA EN FIREBASE FIRESTORE
+    // =========================================================================
+    async function initCloudSync() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          setSyncStatus('Modo sesión (usá Exportar JSON)', false);
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (!user) return;
+          subscribeToCloudData(user.uid);
+        });
+      } catch (err) {
+        console.error('Error iniciando sincronización:', err);
+        setSyncStatus('Modo local en memoria', false);
+      }
+    }
+
+    function subscribeToCloudData(uid) {
+      if (!currentUser || !db) return;
+      const docRef = doc(db, 'artifacts', appId, 'users', uid, 'criterio_data', 'library');
+      onSnapshot(
+        docRef,
+        (snap) => {
+          if (snap.exists() && Array.isArray(snap.data().items)) {
+            state.items = snap.data().items;
+            setSyncStatus('Sincronizado en la nube', true);
+            render();
+          } else {
+            // Primera vez: guardamos el catálogo inicial en la nube
+            saveToCloud();
+            setSyncStatus('Sincronizado en la nube', true);
+          }
+        },
+        (err) => {
+          console.error('Error en suscripción Firestore:', err);
+          setSyncStatus('Sin conexión a la nube', false);
+        }
+      );
+    }
+
+    async function saveToCloud() {
+      if (!currentUser || !db) return;
+      try {
+        const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'criterio_data', 'library');
+        await setDoc(docRef, {
+          items: state.items,
+          updatedAt: new Date().toISOString()
+        });
+        setSyncStatus('Sincronizado en la nube', true);
+      } catch (err) {
+        console.error('Error guardando en Firestore:', err);
+        setSyncStatus('Error al sincronizar', false);
+      }
+    }
+
+    function setSyncStatus(text, isOnline) {
+      state.syncStatus = text;
+      state.cloudReady = isOnline;
+      const dotClass = isOnline ? 'bg-emerald-500' : 'bg-amber-500';
+      const desktopEl = document.getElementById('sync-status-desktop');
+      if (desktopEl) {
+        desktopEl.innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${dotClass}"></span><span>${text}</span>`;
+      }
+      const mobileDot = document.getElementById('sync-dot-mobile');
+      if (mobileDot) {
+        mobileDot.className = `h-2 w-2 rounded-full mr-1 ${dotClass}`;
+      }
+      const settingsText = document.getElementById('settings-sync-text');
+      if (settingsText) settingsText.textContent = text;
+    }
+
+    // =========================================================================
+    // 4. UTILIDADES DE FECHA, RACHA Y MÉTRICAS
+    // =========================================================================
+    function getTodayPillar() {
+      const todayIdx = new Date().getDay(); // 0 = Domingo, 1 = Lunes...
+      return PILLARS.find(p => p.dayIndex === todayIdx) || PILLARS[0];
+    }
+
+    function getPillarById(id) {
+      return PILLARS.find(p => p.id === id) || PILLARS[0];
+    }
+
+    function computeStreak() {
+      const dates = new Set(
+        state.items
+          .filter(i => i.completed && i.completedAt)
+          .map(i => i.completedAt.slice(0, 10))
+      );
+      if (dates.size === 0) return 0;
+      let streak = 0;
+      const cursor = new Date();
+      // Si hoy no completó nada, chequeamos desde ayer para no cortar la racha del día en curso
+      const todayStr = cursor.toISOString().slice(0, 10);
+      if (!dates.has(todayStr)) {
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      while (dates.has(cursor.toISOString().slice(0, 10))) {
+        streak++;
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      return streak;
+    }
+
+    function computeMetrics() {
+      const total = state.items.length;
+      const completed = state.items.filter(i => i.completed).length;
+      const queued = state.items.filter(i => i.inQueue);
+      const queuedDone = queued.filter(i => i.completed).length;
+      const weeklyPct = queued.length > 0 ? Math.round((queuedDone / queued.length) * 100) : 0;
+      return {
+        total,
+        completed,
+        streak: computeStreak(),
+        queuedTotal: queued.length,
+        queuedDone,
+        weeklyPct
+      };
+    }
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'amber') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const border = type === 'emerald' ? 'border-emerald-500/40 text-emerald-300' : 'border-amber-500/40 text-amber-300';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl bg-elevated border ${border} text-xs font-medium shadow-xl transition-all duration-300`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 5. ACCIONES SOBRE ÍTEMS
+    // =========================================================================
+    function toggleComplete(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.completed = !item.completed;
+      item.completedAt = item.completed ? new Date().toISOString() : null;
+      saveToCloud();
+      render();
+      showToast(item.completed ? 'Marcado como visto' : 'Movido a pendientes', item.completed ? 'emerald' : 'amber');
+    }
+
+    function toggleFavorite(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.favorite = !item.favorite;
+      saveToCloud();
+      render();
+    }
+
+    function toggleQueue(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.inQueue = !item.inQueue;
+      saveToCloud();
+      render();
+      showToast(item.inQueue ? 'Agregado a la cola semanal' : 'Quitado de la cola semanal');
+    }
+
+    function setRating(id, rating) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.rating = item.rating === rating ? 0 : rating;
+      saveToCloud();
+      render();
+    }
+
+    function deleteItem(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      openConfirmModal(
+        'Eliminar contenido',
+        `¿Seguro que querés eliminar "${item.title}" de tu biblioteca?`,
+        () => {
+          state.items = state.items.filter(i => i.id !== id);
+          saveToCloud();
+          render();
+          showToast('Contenido eliminado');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 6. COMPONENTES REUTILIZABLES (TARJETA DE CONTENIDO)
+    // =========================================================================
+    function renderItemCard(item, { showPillarBadge = true } = {}) {
+      const pillar = getPillarById(item.pillarId);
+      const hasNotes = item.notes && (item.notes.concept || item.notes.example || item.notes.action);
+      const completedDate = item.completedAt ? new Date(item.completedAt).toLocaleDateString('es-AR', { day: '2-digit', month: 'short' }) : '';
+
+      const starsHtml = [1, 2, 3, 4, 5].map(n => `
+        <button data-action="rate" data-id="${item.id}" data-val="${n}" title="Calificar ${n}/5"
+          class="p-0.5 transition ${n <= item.rating ? 'text-amber-400' : 'text-zinc-700 hover:text-zinc-500'}">
+          <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+        </button>
+      `).join('');
+
+      return `
+        <article class="group rounded-2xl border ${item.completed ? 'border-emerald-500/25 bg-surface/60' : 'border-zinc-800/90 bg-surface'} p-4 transition hover:border-zinc-700">
+          <div class="flex items-start gap-3">
+            <!-- Botón Tachar / Completar -->
+            <button data-action="toggle-complete" data-id="${item.id}" aria-label="Marcar como visto"
+              class="mt-0.5 flex-shrink-0 h-6 w-6 rounded-lg border flex items-center justify-center transition active:scale-90 ${
+                item.completed
+                  ? 'bg-emerald-500 border-emerald-500 text-zinc-950'
+                  : 'border-zinc-700 bg-obsidian hover:border-amber-500/70 text-transparent'
+              }">
+              <i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>
+            </button>
+
+            <div class="flex-1 min-w-0">
+              <!-- Fila superior: Badges -->
+              <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                ${showPillarBadge ? `<span class="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300">${pillar.dayName} · ${pillar.short}</span>` : ''}
+                <span class="text-[10px] font-medium px-2 py-0.5 rounded-md bg-obsidian border border-zinc-800 text-zinc-400">${escapeHtml(item.format)}</span>
+                <span class="text-[10px] font-medium px-2 py-0.5 rounded-md bg-obsidian border border-zinc-800 text-zinc-400">${escapeHtml(item.platform)}</span>
+                <span class="text-[10px] font-medium px-2 py-0.5 rounded-md ${item.language === 'Español' ? 'bg-amber-500/10 text-amber-300' : 'bg-zinc-800/80 text-zinc-400'}">${escapeHtml(item.language)}</span>
+                ${item.inQueue ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/25">En cola</span>` : ''}
+              </div>
+
+              <!-- Título y autor -->
+              <h3 class="text-sm sm:text-[15px] font-semibold leading-snug strike-transition ${item.completed ? 'line-through text-zinc-500' : 'text-zinc-100'}">
+                ${escapeHtml(item.title)}
+              </h3>
+              <p class="text-xs text-zinc-400 mt-0.5 flex flex-wrap items-center gap-x-2">
+                <span>${escapeHtml(item.author)}</span>
+                ${item.duration ? `<span class="text-zinc-600">•</span><span class="text-zinc-500">${escapeHtml(item.duration)}</span>` : ''}
+                ${completedDate ? `<span class="text-zinc-600">•</span><span class="text-emerald-400/90">Visto ${completedDate}</span>` : ''}
+              </p>
+
+              <!-- Barra de acciones inferior -->
+              <div class="mt-3 pt-2.5 border-t border-zinc-800/70 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1">
+                  ${starsHtml}
+                </div>
+
+                <div class="flex items-center gap-1">
+                  ${item.url ? `
+                    <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 text-xs font-medium transition">
+                      <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                      <span>Abrir</span>
+                    </a>
+                  ` : ''}
+
+                  <button data-action="open-notes" data-id="${item.id}"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
+                      hasNotes ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-elevated hover:bg-zinc-800 text-zinc-300'
+                    }">
+                    <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i>
+                    <span>${hasNotes ? 'Notas' : '3 líneas'}</span>
+                  </button>
+
+                  <button data-action="toggle-favorite" data-id="${item.id}" title="Favorito"
+                    class="p-1.5 rounded-lg transition ${item.favorite ? 'text-amber-400 bg-amber-500/10' : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800'}">
+                    <i data-lucide="star" class="w-4 h-4 ${item.favorite ? 'fill-current' : ''}"></i>
+                  </button>
+
+                  <button data-action="edit" data-id="${item.id}" title="Editar"
+                    class="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 transition">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+
+                  <button data-action="delete" data-id="${item.id}" title="Eliminar"
+                    class="p-1.5 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    // =========================================================================
+    // 7. RENDERIZADO DE LAS 4 VISTAS
+    // =========================================================================
+    function renderHoyView() {
+      const todayPillar = getTodayPillar();
+      const m = computeMetrics();
+      const todayItems = state.items
+        .filter(i => i.pillarId === todayPillar.id)
+        .sort((a, b) => Number(a.completed) - Number(b.completed) || Number(b.inQueue) - Number(a.inQueue));
+      const pendingToday = todayItems.filter(i => !i.completed);
+
+      const pillarsProgressHtml = PILLARS.map(p => {
+        const list = state.items.filter(i => i.pillarId === p.id);
+        const done = list.filter(i => i.completed).length;
+        const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+        const isToday = p.id === todayPillar.id;
+        return `
+          <button data-jump-pillar="${p.id}" class="w-full text-left p-2.5 rounded-xl hover:bg-elevated/80 transition">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-medium ${isToday ? 'text-amber-400' : 'text-zinc-300'}">${p.dayName} · ${p.short}</span>
+              <span class="text-zinc-500">${done}/${list.length}</span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+              <div class="h-full rounded-full ${pct === 100 ? 'bg-emerald-500' : isToday ? 'bg-amber-400' : 'bg-zinc-400'}" style="width: ${pct}%"></div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <section class="space-y-6">
+          <!-- Resumen superior compacto -->
+          <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+            <div class="rounded-2xl bg-surface border border-zinc-800/90 p-3.5 sm:p-4">
+              <div class="flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
+                <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>Racha</span>
+              </div>
+              <p class="text-xl sm:text-2xl font-bold text-zinc-100 mt-1">${m.streak} <span class="text-xs font-normal text-zinc-500">días</span></p>
+            </div>
+            <div class="rounded-2xl bg-surface border border-zinc-800/90 p-3.5 sm:p-4">
+              <div class="flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span>Total</span>
+              </div>
+              <p class="text-xl sm:text-2xl font-bold text-zinc-100 mt-1">${m.completed}<span class="text-sm font-normal text-zinc-500">/${m.total}</span></p>
+            </div>
+            <div class="rounded-2xl bg-surface border border-zinc-800/90 p-3.5 sm:p-4">
+              <div class="flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
+                <i data-lucide="target" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>Cola semanal</span>
+              </div>
+              <p class="text-xl sm:text-2xl font-bold text-zinc-100 mt-1">${m.weeklyPct}%</p>
+            </div>
+          </div>
+
+          <!-- Banner del tema de hoy -->
+          <div class="rounded-2xl bg-gradient-to-br from-surface via-surface to-amber-500/10 border border-amber-500/25 p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+                  <i data-lucide="${todayPillar.icon}" class="w-3.5 h-3.5"></i>
+                  Tema de hoy · ${todayPillar.dayName}
+                </span>
+                <h2 class="text-lg sm:text-xl font-bold text-zinc-100 mt-1">${todayPillar.name}</h2>
+                <p class="text-xs text-zinc-400 mt-1">
+                  ${pendingToday.length > 0 ? `Tenés ${pendingToday.length} pendiente${pendingToday.length > 1 ? 's' : ''} para avanzar hoy.` : '¡Completaste todos los ítems de este pilar!'}
+                </p>
+              </div>
+              <button id="btn-pick-today" class="self-start sm:self-center inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs sm:text-sm transition shadow-lg shadow-amber-500/15">
+                <i data-lucide="shuffle" class="w-4 h-4"></i>
+                <span>Elegir algo para hoy</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Lista del día -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-zinc-300">Contenidos de ${todayPillar.dayName}</h3>
+              <button data-jump-pillar="${todayPillar.id}" class="text-xs text-amber-400 hover:text-amber-300 font-medium">Ver en Biblioteca →</button>
+            </div>
+            <div class="space-y-3">
+              ${todayItems.length ? todayItems.map(i => renderItemCard(i, { showPillarBadge: false })).join('') : `
+                <div class="rounded-2xl border border-dashed border-zinc-800 p-8 text-center text-sm text-zinc-500">
+                  No hay contenidos cargados para hoy. Tocá "+ Agregar" para sumar uno.
+                </div>
+              `}
+            </div>
+          </div>
+
+          <!-- Avance por los 7 pilares -->
+          <div class="rounded-2xl bg-surface border border-zinc-800/90 p-4 sm:p-5">
+            <h3 class="text-sm font-semibold text-zinc-200 mb-3">Balance de tus 7 pilares</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              ${pillarsProgressHtml}
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderBibliotecaView() {
+      const f = state.filters;
+      const q = f.search.trim().toLowerCase();
+
+      const filtered = state.items.filter(item => {
+        if (f.pillar !== 'todos' && item.pillarId !== f.pillar) return false;
+        if (f.status === 'pendientes' && item.completed) return false;
+        if (f.status === 'vistos' && !item.completed) return false;
+        if (f.status === 'favoritos' && !item.favorite) return false;
+        if (f.format !== 'todos' && item.format !== f.format) return false;
+        if (f.language !== 'todos' && item.language !== f.language) return false;
+        if (q) {
+          const pillar = getPillarById(item.pillarId);
+          const haystack = [
+            item.title, item.author, item.platform, item.format,
+            pillar.name, pillar.dayName,
+            item.notes?.concept, item.notes?.example, item.notes?.action
+          ].join(' ').toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const chip = (type, val, label, active) => `
+        <button data-filter-type="${type}" data-filter-val="${val}"
+          class="flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium border transition ${
+            active
+              ? 'bg-amber-500 text-zinc-950 border-amber-500 font-semibold'
+              : 'bg-surface text-zinc-400 border-zinc-800 hover:border-zinc-700 hover:text-zinc-200'
+          }">${label}</button>
+      `;
+
+      return `
+        <section class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-zinc-100">Biblioteca</h2>
+            <span class="text-xs text-zinc-500">${filtered.length} de ${state.items.length}</span>
+          </div>
+
+          <!-- Buscador instantáneo -->
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="library-search" type="search" value="${escapeHtml(f.search)}"
+              placeholder="Buscar por título, autor, plataforma, tema o notas..."
+              class="w-full rounded-2xl bg-surface border border-zinc-800 pl-10 pr-4 py-3 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500" />
+          </div>
+
+          <!-- Filtros rápidos (chips desplazables) -->
+          <div class="space-y-2">
+            <!-- Estado -->
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              ${chip('status', 'todos', 'Todos', f.status === 'todos')}
+              ${chip('status', 'pendientes', 'Pendientes', f.status === 'pendientes')}
+              ${chip('status', 'vistos', 'Vistos', f.status === 'vistos')}
+              ${chip('status', 'favoritos', '★ Favoritos', f.status === 'favoritos')}
+              <span class="w-px bg-zinc-800 mx-1 flex-shrink-0"></span>
+              ${chip('language', 'todos', 'Todo idioma', f.language === 'todos')}
+              ${chip('language', 'Español', 'Español', f.language === 'Español')}
+              ${chip('language', 'Inglés', 'Inglés', f.language === 'Inglés')}
+            </div>
+
+            <!-- Pilares -->
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              ${chip('pillar', 'todos', 'Todos los temas', f.pillar === 'todos')}
+              ${PILLARS.map(p => chip('pillar', p.id, `${p.dayName.slice(0,3)} · ${p.short}`, f.pillar === p.id)).join('')}
+            </div>
+
+            <!-- Formato -->
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              ${chip('format', 'todos', 'Todos los formatos', f.format === 'todos')}
+              ${['Podcast', 'Video', 'Documental', 'Película', 'Libro'].map(fmt => chip('format', fmt, fmt, f.format === fmt)).join('')}
+            </div>
+          </div>
+
+          <!-- Resultados -->
+          <div class="space-y-3 pt-1">
+            ${filtered.length ? filtered.map(i => renderItemCard(i)).join('') : `
+              <div class="rounded-2xl border border-dashed border-zinc-800 p-10 text-center">
+                <p class="text-sm text-zinc-400">No hay contenidos que coincidan con esos filtros.</p>
+                <button id="btn-clear-filters" class="mt-3 text-xs font-semibold text-amber-400 hover:text-amber-300">Limpiar filtros</button>
+              </div>
+            `}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderSemanalView() {
+      const todayPillar = getTodayPillar();
+      return `
+        <section class="space-y-5">
+          <div>
+            <h2 class="text-lg font-bold text-zinc-100">Cronograma Semanal</h2>
+            <p class="text-xs text-zinc-400 mt-0.5">Planificá tu cola de la semana y controlá el equilibrio entre los 7 pilares.</p>
+          </div>
+
+          <div class="space-y-3">
+            ${PILLARS.map(p => {
+              const items = state.items.filter(i => i.pillarId === p.id);
+              const done = items.filter(i => i.completed).length;
+              const pending = items.length - done;
+              const isToday = p.id === todayPillar.id;
+              return `
+                <div class="rounded-2xl bg-surface border ${isToday ? 'border-amber-500/40' : 'border-zinc-800/90'} p-4 space-y-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider ${isToday ? 'text-amber-400' : 'text-zinc-400'}">${p.dayName}</span>
+                        ${isToday ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">HOY</span>` : ''}
+                      </div>
+                      <h3 class="text-sm font-semibold text-zinc-100 mt-0.5">${p.name}</h3>
+                    </div>
+                    <button data-jump-pillar="${p.id}" class="text-xs text-zinc-400 hover:text-amber-400 font-medium flex-shrink-0">
+                      ${done} vistos · ${pending} pend.
+                    </button>
+                  </div>
+
+                  <div class="space-y-1.5">
+                    ${items.map(item => `
+                      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-obsidian/80 border border-zinc-800/70">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <button data-action="toggle-complete" data-id="${item.id}"
+                            class="h-4.5 w-4.5 w-5 h-5 rounded-md border flex-shrink-0 flex items-center justify-center ${
+                              item.completed ? 'bg-emerald-500 border-emerald-500 text-zinc-950' : 'border-zinc-700 text-transparent'
+                            }">
+                            <i data-lucide="check" class="w-3 h-3 stroke-[3]"></i>
+                          </button>
+                          <span class="text-xs truncate ${item.completed ? 'line-through text-zinc-500' : 'text-zinc-200'}">${escapeHtml(item.title)}</span>
+                        </div>
+                        <button data-action="toggle-queue" data-id="${item.id}"
+                          class="flex-shrink-0 text-[10px] font-semibold px-2 py-1 rounded-lg border transition ${
+                            item.inQueue
+                              ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                              : 'bg-surface border-zinc-800 text-zinc-500 hover:text-zinc-300'
+                          }">
+                          ${item.inQueue ? 'En cola' : '+ Cola'}
+                        </button>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderBitacoraView() {
+      const q = state.bitacoraSearch.trim().toLowerCase();
+      const notedItems = state.items.filter(item => {
+        const hasNotes = item.notes && (item.notes.concept || item.notes.example || item.notes.action);
+        if (!hasNotes) return false;
+        if (state.bitacoraPillar !== 'todos' && item.pillarId !== state.bitacoraPillar) return false;
+        if (q) {
+          const text = [item.title, item.author, item.notes.concept, item.notes.example, item.notes.action].join(' ').toLowerCase();
+          if (!text.includes(q)) return false;
+        }
+        return true;
+      });
+
+      return `
+        <section class="space-y-4">
+          <div>
+            <h2 class="text-lg font-bold text-zinc-100">Bitácora de Aprendizajes</h2>
+            <p class="text-xs text-zinc-400 mt-0.5">Tus notas de 3 líneas reunidas para repasar los domingos y conectar ideas.</p>
+          </div>
+
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="bitacora-search" type="search" value="${escapeHtml(state.bitacoraSearch)}"
+              placeholder="Buscar en tus conceptos, casos o acciones..."
+              class="w-full rounded-2xl bg-surface border border-zinc-800 pl-10 pr-4 py-3 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500" />
+          </div>
+
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <button data-bitacora-pillar="todos" class="flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium border ${state.bitacoraPillar === 'todos' ? 'bg-amber-500 text-zinc-950 border-amber-500 font-semibold' : 'bg-surface text-zinc-400 border-zinc-800'}">Todos</button>
+            ${PILLARS.map(p => `
+              <button data-bitacora-pillar="${p.id}" class="flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium border ${state.bitacoraPillar === p.id ? 'bg-amber-500 text-zinc-950 border-amber-500 font-semibold' : 'bg-surface text-zinc-400 border-zinc-800'}">${p.short}</button>
+            `).join('')}
+          </div>
+
+          <div class="space-y-3 pt-1">
+            ${notedItems.length ? notedItems.map(item => {
+              const pillar = getPillarById(item.pillarId);
+              return `
+                <article class="rounded-2xl bg-surface border border-zinc-800/90 p-4 space-y-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <span class="text-[10px] font-semibold uppercase tracking-wider text-amber-400">${pillar.dayName} · ${pillar.short}</span>
+                      <h3 class="text-sm font-semibold text-zinc-100 mt-0.5">${escapeHtml(item.title)}</h3>
+                      <p class="text-xs text-zinc-500">${escapeHtml(item.author)}</p>
+                    </div>
+                    <button data-action="open-notes" data-id="${item.id}" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800">
+                      <i data-lucide="pencil" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                  <div class="space-y-2 text-xs">
+                    ${item.notes.concept ? `<div class="p-2.5 rounded-xl bg-obsidian border border-zinc-800/80"><span class="font-semibold text-amber-400 block mb-0.5">1. Concepto clave</span><p class="text-zinc-200 leading-relaxed">${escapeHtml(item.notes.concept)}</p></div>` : ''}
+                    ${item.notes.example ? `<div class="p-2.5 rounded-xl bg-obsidian border border-zinc-800/80"><span class="font-semibold text-amber-400 block mb-0.5">2. Dato o caso</span><p class="text-zinc-200 leading-relaxed">${escapeHtml(item.notes.example)}</p></div>` : ''}
+                    ${item.notes.action ? `<div class="p-2.5 rounded-xl bg-obsidian border border-emerald-500/20"><span class="font-semibold text-emerald-400 block mb-0.5">3. Acción práctica</span><p class="text-zinc-200 leading-relaxed">${escapeHtml(item.notes.action)}</p></div>` : ''}
+                  </div>
+                </article>
+              `;
+            }).join('') : `
+              <div class="rounded-2xl border border-dashed border-zinc-800 p-10 text-center space-y-2">
+                <i data-lucide="book-open-text" class="w-7 h-7 text-zinc-600 mx-auto"></i>
+                <p class="text-sm text-zinc-400">Todavía no guardaste notas en tu bitácora.</p>
+                <p class="text-xs text-zinc-500">Al terminar un episodio o documental, tocá "3 líneas" para fijar lo aprendido.</p>
+              </div>
+            `}
+          </div>
+        </section>
+      `;
+    }
+
+    // =========================================================================
+    // 8. RENDER PRINCIPAL Y EVENTOS
+    // =========================================================================
+    function render() {
+      const container = document.getElementById('app-content');
+      const viewTitles = { hoy: 'Hoy', biblioteca: 'Biblioteca', semanal: 'Semanal', bitacora: 'Bitácora' };
+      document.getElementById('mobile-header-sub').textContent = viewTitles[state.view];
+
+      // Actualizar estado activo de navegación
+      document.querySelectorAll('.nav-btn-desktop').forEach(btn => {
+        const active = btn.dataset.nav === state.view;
+        btn.className = `nav-btn-desktop w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+          active ? 'bg-amber-500/15 text-amber-400 font-semibold' : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60'
+        }`;
+      });
+      document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+        const active = btn.dataset.nav === state.view;
+        btn.className = `nav-btn-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition ${
+          active ? 'text-amber-400' : 'text-zinc-500'
+        }`;
+      });
+
+      if (state.view === 'hoy') container.innerHTML = renderHoyView();
+      else if (state.view === 'biblioteca') container.innerHTML = renderBibliotecaView();
+      else if (state.view === 'semanal') container.innerHTML = renderSemanalView();
+      else if (state.view === 'bitacora') container.innerHTML = renderBitacoraView();
+
+      lucide.createIcons();
+      bindDynamicEvents();
+    }
+
+    function bindDynamicEvents() {
+      // Buscador de Biblioteca (mantener foco tras tipear)
+      const libSearch = document.getElementById('library-search');
+      if (libSearch) {
+        libSearch.addEventListener('input', (e) => {
+          const pos = e.target.selectionStart;
+          state.filters.search = e.target.value;
+          render();
+          const newEl = document.getElementById('library-search');
+          if (newEl) { newEl.focus(); newEl.setSelectionRange(pos, pos); }
+        });
+      }
+
+      // Buscador de Bitácora
+      const bitSearch = document.getElementById('bitacora-search');
+      if (bitSearch) {
+        bitSearch.addEventListener('input', (e) => {
+          const pos = e.target.selectionStart;
+          state.bitacoraSearch = e.target.value;
+          render();
+          const newEl = document.getElementById('bitacora-search');
+          if (newEl) { newEl.focus(); newEl.setSelectionRange(pos, pos); }
+        });
+      }
+
+      // Botón "Elegir algo para hoy"
+      const pickBtn = document.getElementById('btn-pick-today');
+      if (pickBtn) {
+        pickBtn.addEventListener('click', () => {
+          const todayPillar = getTodayPillar();
+          const pool = state.items.filter(i => i.pillarId === todayPillar.id && !i.completed);
+          const fallback = state.items.filter(i => !i.completed);
+          const list = pool.length ? pool : fallback;
+          if (!list.length) {
+            showToast('¡Ya completaste toda tu biblioteca!', 'emerald');
+            return;
+          }
+          const chosen = list[Math.floor(Math.random() * list.length)];
+          showToast(`Sugerido: ${chosen.title}`);
+          if (chosen.url) window.open(chosen.url, '_blank', 'noopener,noreferrer');
+        });
+      }
+
+      // Limpiar filtros
+      const clearBtn = document.getElementById('btn-clear-filters');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          state.filters = { search: '', pillar: 'todos', status: 'todos', format: 'todos', language: 'todos' };
+          render();
+        });
+      }
+    }
+
+    // Delegación de clics en el área principal
+    document.getElementById('app-content').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+
+      if (btn.dataset.action === 'toggle-complete') toggleComplete(btn.dataset.id);
+      else if (btn.dataset.action === 'toggle-favorite') toggleFavorite(btn.dataset.id);
+      else if (btn.dataset.action === 'toggle-queue') toggleQueue(btn.dataset.id);
+      else if (btn.dataset.action === 'rate') setRating(btn.dataset.id, Number(btn.dataset.val));
+      else if (btn.dataset.action === 'open-notes') openNotesModal(btn.dataset.id);
+      else if (btn.dataset.action === 'edit') openItemModal(btn.dataset.id);
+      else if (btn.dataset.action === 'delete') deleteItem(btn.dataset.id);
+      else if (btn.dataset.filterType) {
+        state.filters[btn.dataset.filterType] = btn.dataset.filterVal;
+        render();
+      } else if (btn.dataset.bitacoraPillar) {
+        state.bitacoraPillar = btn.dataset.bitacoraPillar;
+        render();
+      } else if (btn.dataset.jumpPillar) {
+        state.filters.pillar = btn.dataset.jumpPillar;
+        state.view = 'biblioteca';
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
+    // Navegación principal (desktop + móvil)
+    document.querySelectorAll('[data-nav]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.view = btn.dataset.nav;
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    // =========================================================================
+    // 9. MODALES (AGREGAR/EDITAR, NOTAS, AJUSTES, CONFIRMACIÓN)
+    // =========================================================================
+    const itemModal = document.getElementById('item-modal');
+    const pillarSelect = document.getElementById('field-pillar');
+    pillarSelect.innerHTML = PILLARS.map(p => `<option value="${p.id}">${p.dayName} — ${p.name}</option>`).join('');
+
+    function openItemModal(editId = null) {
+      const form = document.getElementById('item-form');
+      form.reset();
+      if (editId) {
+        const item = state.items.find(i => i.id === editId);
+        if (!item) return;
+        document.getElementById('item-modal-title').textContent = 'Editar contenido';
+        document.getElementById('field-id').value = item.id;
+        document.getElementById('field-title').value = item.title;
+        document.getElementById('field-author').value = item.author;
+        document.getElementById('field-pillar').value = item.pillarId;
+        document.getElementById('field-format').value = item.format;
+        document.getElementById('field-platform').value = item.platform;
+        document.getElementById('field-language').value = item.language;
+        document.getElementById('field-duration').value = item.duration || '';
+        document.getElementById('field-url').value = item.url || '';
+        document.getElementById('field-inQueue').checked = !!item.inQueue;
+      } else {
+        document.getElementById('item-modal-title').textContent = 'Agregar contenido';
+        document.getElementById('field-id').value = '';
+        document.getElementById('field-pillar').value = getTodayPillar().id;
+      }
+      itemModal.classList.remove('hidden');
+      itemModal.classList.add('flex');
+    }
+
+    function closeItemModal() {
+      itemModal.classList.add('hidden');
+      itemModal.classList.remove('flex');
+    }
+
+    document.getElementById('desktop-add-btn').addEventListener('click', () => openItemModal());
+    document.getElementById('mobile-fab-add').addEventListener('click', () => openItemModal());
+    document.getElementById('close-item-modal').addEventListener('click', closeItemModal);
+    document.getElementById('cancel-item-modal').addEventListener('click', closeItemModal);
+
+    document.getElementById('item-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('field-id').value;
+      const payload = {
+        title: document.getElementById('field-title').value.trim(),
+        author: document.getElementById('field-author').value.trim(),
+        pillarId: document.getElementById('field-pillar').value,
+        format: document.getElementById('field-format').value,
+        platform: document.getElementById('field-platform').value,
+        language: document.getElementById('field-language').value,
+        duration: document.getElementById('field-duration').value.trim(),
+        url: document.getElementById('field-url').value.trim(),
+        inQueue: document.getElementById('field-inQueue').checked
+      };
+
+      if (id) {
+        const idx = state.items.findIndex(i => i.id === id);
+        if (idx !== -1) state.items[idx] = { ...state.items[idx], ...payload };
+        showToast('Contenido actualizado');
+      } else {
+        state.items.unshift({
+          id: 'item-' + Date.now(),
+          ...payload,
+          completed: false,
+          completedAt: null,
+          favorite: false,
+          rating: 0,
+          notes: { concept: '', example: '', action: '' }
+        });
+        showToast('Contenido agregado', 'emerald');
+      }
+      saveToCloud();
+      closeItemModal();
+      render();
+    });
+
+    // Modal de Notas
+    const notesModal = document.getElementById('notes-modal');
+    function openNotesModal(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById('notes-item-id').value = item.id;
+      document.getElementById('notes-item-subtitle').textContent = item.title;
+      document.getElementById('note-concept').value = item.notes?.concept || '';
+      document.getElementById('note-example').value = item.notes?.example || '';
+      document.getElementById('note-action').value = item.notes?.action || '';
+      notesModal.classList.remove('hidden');
+      notesModal.classList.add('flex');
+    }
+    function closeNotesModal() {
+      notesModal.classList.add('hidden');
+      notesModal.classList.remove('flex');
+    }
+    document.getElementById('close-notes-modal').addEventListener('click', closeNotesModal);
+    document.getElementById('cancel-notes-modal').addEventListener('click', closeNotesModal);
+    document.getElementById('notes-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('notes-item-id').value;
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.notes = {
+        concept: document.getElementById('note-concept').value.trim(),
+        example: document.getElementById('note-example').value.trim(),
+        action: document.getElementById('note-action').value.trim()
+      };
+      saveToCloud();
+      closeNotesModal();
+      render();
+      showToast('Notas guardadas en Bitácora', 'emerald');
+    });
+
+    // Modal de Ajustes y Respaldo
+    const settingsModal = document.getElementById('settings-modal');
+    function openSettingsModal() {
+      document.getElementById('settings-sync-text').textContent = state.syncStatus;
+      settingsModal.classList.remove('hidden');
+      settingsModal.classList.add('flex');
+    }
+    function closeSettingsModal() {
+      settingsModal.classList.add('hidden');
+      settingsModal.classList.remove('flex');
+    }
+    document.getElementById('desktop-settings-btn').addEventListener('click', openSettingsModal);
+    document.getElementById('mobile-settings-btn').addEventListener('click', openSettingsModal);
+    document.getElementById('close-settings-modal').addEventListener('click', closeSettingsModal);
+
+    // Exportar JSON
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ items: state.items, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `criterio-respaldo-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Respaldo JSON descargado', 'emerald');
+    });
+
+    // Importar JSON
+    document.getElementById('input-import-json').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const list = Array.isArray(parsed) ? parsed : parsed.items;
+          if (!Array.isArray(list)) throw new Error('Formato inválido');
+          state.items = list;
+          saveToCloud();
+          closeSettingsModal();
+          render();
+          showToast('Respaldo importado con éxito', 'emerald');
+        } catch {
+          showToast('El archivo JSON no es válido');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Restaurar catálogo inicial
+    document.getElementById('btn-reset-catalog').addEventListener('click', () => {
+      closeSettingsModal();
+      openConfirmModal(
+        'Restaurar catálogo inicial',
+        'Esto reemplazará tu lista actual por los 29 contenidos base. ¿Querés continuar?',
+        () => {
+          state.items = structuredClone(INITIAL_CATALOG);
+          saveToCloud();
+          render();
+          showToast('Catálogo inicial restaurado');
+        }
+      );
+    });
+
+    // Modal de confirmación
+    const confirmModal = document.getElementById('confirm-modal');
+    let confirmCallback = null;
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      confirmModal.classList.remove('hidden');
+      confirmModal.classList.add('flex');
+    }
+    function closeConfirmModal() {
+      confirmModal.classList.add('hidden');
+      confirmModal.classList.remove('flex');
+      confirmCallback = null;
+    }
+    document.getElementById('confirm-cancel').addEventListener('click', closeConfirmModal);
+    document.getElementById('confirm-ok').addEventListener('click', () => {
+      if (confirmCallback) confirmCallback();
+      closeConfirmModal();
+    });
+
+    // =========================================================================
+    // 10. ARRANQUE INICIAL
+    // =========================================================================
+    render();
+    initCloudSync();
+  </script>
+</body>
+</html>
